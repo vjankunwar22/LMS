@@ -17,6 +17,9 @@ import ManualFine from "./pages/ManualFine";
 import Reports from "./pages/Reports";
 import Settings from "./pages/Settings";
 import Notifications from "./pages/Notifications";
+import BookHistory from "./pages/BookHistory";
+import UserProfile from "./pages/UserProfile";
+import AllUsers from "./pages/AllUsers";
 
 function ProtectedRoute({ children, requireStaff = false }: { children: React.ReactNode; requireStaff?: boolean }) {
   const { isAuthenticated, isLoading, isStaffOrAdmin } = useAuth();
@@ -53,6 +56,7 @@ export default function App() {
       <Route path="/my-reservations" element={<ProtectedRoute><MyReservations /></ProtectedRoute>} />
       <Route path="/my-fines" element={<ProtectedRoute><MyFines /></ProtectedRoute>} />
       <Route path="/notifications" element={<ProtectedRoute><Notifications /></ProtectedRoute>} />
+      <Route path="/users/:id" element={<ProtectedRoute><UserProfile /></ProtectedRoute>} />
 
       {/* Staff/Admin routes */}
       <Route path="/manage-books" element={<ProtectedRoute requireStaff><ManageBooks /></ProtectedRoute>} />
@@ -61,6 +65,8 @@ export default function App() {
       <Route path="/return-book" element={<ProtectedRoute requireStaff><ReturnBook /></ProtectedRoute>} />
       <Route path="/fines" element={<ProtectedRoute requireStaff><FineManagement /></ProtectedRoute>} />
       <Route path="/manual-fine" element={<ProtectedRoute requireStaff><ManualFine /></ProtectedRoute>} />
+      <Route path="/book-history" element={<ProtectedRoute requireStaff><BookHistory /></ProtectedRoute>} />
+      <Route path="/users" element={<ProtectedRoute requireStaff><AllUsers /></ProtectedRoute>} />
       <Route path="/reports" element={<ProtectedRoute requireStaff><Reports /></ProtectedRoute>} />
       <Route path="/settings" element={<ProtectedRoute requireStaff><Settings /></ProtectedRoute>} />
 

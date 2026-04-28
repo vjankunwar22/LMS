@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { createRouter, publicQuery, authedQuery, staffQuery } from "./middleware";
+import { createRouter, publicQuery, authedQuery, staffQuery, adminQuery } from "./middleware";
 import { prisma } from "./queries/prisma";
 import { TRPCError } from "@trpc/server";
 
@@ -281,5 +281,49 @@ export const borrowRouter = createRouter({
       });
 
       return { success: true, borrowId: input.borrowId, status: newStatus, fineAmount, fineId };
+    }),
+
+  updateStatus: adminQuery
+    .input(
+      z.object({
+        borrowId: z.number(),
+        status: z.enum(["borrowed", "returned", "overdue", "lost", "damaged"]),
+      }),
+    )
+    .mutation(async ({ input }) => {
+      const record = await prisma.borrowRecord.findUnique({ where: { id: input.borrowId } });
+      if (!record) throw new TRPCError({ code: "NOT_FOUND", message: "Borrow record not found" });
+
+      const updateData: {
+        status: "borrowed" | "returned" | "overdue" | "lost" | "damaged";
+        returnDate?: Date | null;
+      } = { status: input.status };
+
+      if (input.status === "returned") {
+        updateData.returnDate = new Date();
+      } else if (record.returnDate) {
+        updateData.returnDate = null;
+      }
+
+      await prisma.borrowRecord.update({
+        where: { id: input.borrowId },
+        data: updateData,
+      });
+
+      const copyStatus =
+        input.status === "returned"
+          ? "available"
+          : input.status === "lost"
+            ? "lost"
+            : input.status === "damaged"
+              ? "damaged"
+              : "borrowed";
+
+      await prisma.bookCopy.update({
+        where: { id: record.copyId },
+        data: { status: copyStatus },
+      });
+
+      return { success: true };
     }),
 });

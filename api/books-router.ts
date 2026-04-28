@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { createRouter, publicQuery, staffQuery } from "./middleware";
 import { prisma } from "./queries/prisma";
+import type { Prisma } from "../generated/prisma/client";
 
 export const booksRouter = createRouter({
   list: publicQuery
@@ -9,6 +10,8 @@ export const booksRouter = createRouter({
         .object({
           search: z.string().optional(),
           category: z.string().optional(),
+          availability: z.enum(["all", "available", "unavailable"]).optional().default("all"),
+          sortBy: z.enum(["title_asc", "title_desc", "newest", "oldest"]).optional().default("title_asc"),
           page: z.number().min(1).default(1),
           limit: z.number().min(1).max(100).default(10),
         })
@@ -19,7 +22,7 @@ export const booksRouter = createRouter({
       const limit = input?.limit ?? 10;
       const skip = (page - 1) * limit;
 
-      const where = {
+      const where: Prisma.BookWhereInput = {
         ...(input?.search
           ? {
               OR: [
@@ -30,19 +33,46 @@ export const booksRouter = createRouter({
             }
           : {}),
         ...(input?.category ? { category: input.category } : {}),
+        ...(input?.availability === "available"
+          ? {
+              copies: {
+                some: { status: "available" },
+              },
+            }
+          : {}),
+        ...(input?.availability === "unavailable"
+          ? {
+              copies: {
+                none: { status: "available" },
+              },
+            }
+          : {}),
       };
 
+      const orderBy =
+        input?.sortBy === "title_desc"
+          ? { title: "desc" as const }
+          : input?.sortBy === "newest"
+            ? { createdAt: "desc" as const }
+            : input?.sortBy === "oldest"
+              ? { createdAt: "asc" as const }
+              : { title: "asc" as const };
+
+      const include: Prisma.BookInclude = { copies: true };
+
       const [bookList, total] = await Promise.all([
-        prisma.book.findMany({ where, orderBy: { title: "asc" }, skip, take: limit, include: { copies: true } }),
+        prisma.book.findMany({ where, orderBy, skip, take: limit, include }),
         prisma.book.count({ where }),
       ]);
 
+      const withCopyStats = bookList.map((book) => ({
+        ...book,
+        copiesCount: book.copies.length,
+        availableCopies: book.copies.filter((c) => c.status === "available").length,
+      }));
+
       return {
-        books: bookList.map((book) => ({
-          ...book,
-          copiesCount: book.copies.length,
-          availableCopies: book.copies.filter((c) => c.status === "available").length,
-        })),
+        books: withCopyStats,
         total,
         page,
         limit,

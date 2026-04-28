@@ -8,6 +8,7 @@ import { finesRouter } from "./fines-router";
 import { notificationsRouter } from "./notifications-router";
 import { reportsRouter } from "./reports-router";
 import { settingsRouter } from "./settings-router";
+import { usersRouter } from "./users-router";
 import { createRouter, publicQuery } from "./middleware";
 
 export const appRouter = createRouter({
@@ -22,6 +23,7 @@ export const appRouter = createRouter({
   notifications: notificationsRouter,
   reports: reportsRouter,
   settings: settingsRouter,
+  users: usersRouter,
 });
 
 export type AppRouter = typeof appRouter;
