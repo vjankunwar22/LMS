@@ -1,0 +1,223 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  student
+  teacher
+  staff
+  admin
+}
+
+enum ActiveStatus {
+  active
+  inactive
+}
+
+enum CopyStatus {
+  available
+  borrowed
+  reserved
+  lost
+  damaged
+}
+
+enum BorrowStatus {
+  borrowed
+  returned
+  overdue
+  lost
+  damaged
+}
+
+enum UserType {
+  oauth
+  local
+}
+
+enum ReservationStatus {
+  active
+  fulfilled
+  cancelled
+  expired
+}
+
+enum FineType {
+  late_return
+  lost_book
+  damaged_book
+  manual_fine
+  library_card_lost
+  library_misconduct
+  admin_penalty
+  book_accessory_missing
+  other
+}
+
+enum PaymentStatus {
+  paid
+  unpaid
+}
+
+enum NotificationType {
+  due_reminder
+  overdue
+  reservation_available
+  fine_created
+  general
+}
+
+enum ReadStatus {
+  read
+  unread
+}
+
+model User {
+  id           Int          @id @default(autoincrement())
+  unionId      String       @unique @map("unionId") @db.VarChar(255)
+  name         String?      @db.VarChar(255)
+  email        String?      @db.VarChar(320)
+  avatar       String?
+  role         UserRole     @default(student)
+  status       ActiveStatus @default(active)
+  createdAt    DateTime     @default(now()) @map("createdAt")
+  updatedAt    DateTime     @updatedAt @map("updatedAt")
+  lastSignInAt DateTime     @default(now()) @map("lastSignInAt")
+
+  @@map("users")
+}
+
+model LocalUser {
+  id           Int          @id @default(autoincrement())
+  name         String       @db.VarChar(255)
+  email        String       @unique @db.VarChar(320)
+  passwordHash String       @map("password_hash") @db.VarChar(255)
+  role         UserRole     @default(student)
+  status       ActiveStatus @default(active)
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+
+  @@map("local_users")
+}
+
+model Book {
+  id          Int       @id @default(autoincrement())
+  title       String    @db.VarChar(500)
+  author      String    @db.VarChar(255)
+  isbn        String    @unique @db.VarChar(20)
+  publisher   String?   @db.VarChar(255)
+  category    String    @db.VarChar(100)
+  edition     String?   @db.VarChar(50)
+  description String?
+  coverImage  String?   @map("cover_image")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  copies       BookCopy[]
+  reservations Reservation[]
+
+  @@map("books")
+}
+
+model BookCopy {
+  id            Int        @id @default(autoincrement())
+  bookId        Int        @map("book_id")
+  barcode       String     @unique @db.VarChar(50)
+  shelfLocation String?    @map("shelf_location") @db.VarChar(50)
+  status        CopyStatus @default(available)
+  createdAt     DateTime   @default(now()) @map("created_at")
+  updatedAt     DateTime   @updatedAt @map("updated_at")
+
+  book          Book           @relation(fields: [bookId], references: [id], onDelete: Restrict)
+  borrowRecords BorrowRecord[]
+
+  @@map("book_copies")
+}
+
+model BorrowRecord {
+  id         Int          @id @default(autoincrement())
+  userId     Int          @map("user_id")
+  userType   UserType     @map("user_type")
+  copyId     Int          @map("copy_id")
+  issueDate  DateTime     @default(now()) @map("issue_date")
+  dueDate    DateTime     @map("due_date")
+  returnDate DateTime?    @map("return_date")
+  status     BorrowStatus @default(borrowed)
+  createdBy  Int?         @map("created_by")
+  createdAt  DateTime     @default(now()) @map("created_at")
+  updatedAt  DateTime     @updatedAt @map("updated_at")
+
+  copy  BookCopy @relation(fields: [copyId], references: [id], onDelete: Restrict)
+  fines Fine[]
+
+  @@map("borrow_records")
+}
+
+model Reservation {
+  id              Int               @id @default(autoincrement())
+  userId          Int               @map("user_id")
+  userType        UserType          @map("user_type")
+  bookId          Int               @map("book_id")
+  reservationDate DateTime          @default(now()) @map("reservation_date")
+  expiryDate      DateTime          @map("expiry_date")
+  status          ReservationStatus @default(active)
+  createdAt       DateTime          @default(now()) @map("created_at")
+  updatedAt       DateTime          @updatedAt @map("updated_at")
+
+  book Book @relation(fields: [bookId], references: [id], onDelete: Restrict)
+
+  @@map("reservations")
+}
+
+model Fine {
+  id            Int           @id @default(autoincrement())
+  userId        Int           @map("user_id")
+  userType      UserType      @map("user_type")
+  borrowId      Int?          @map("borrow_id")
+  fineType      FineType      @map("fine_type")
+  title         String        @db.VarChar(255)
+  description   String?
+  amount        Decimal       @db.Decimal(10, 2)
+  reason        String?       @db.VarChar(255)
+  paymentStatus PaymentStatus @default(unpaid) @map("payment_status")
+  dueDate       DateTime?     @map("due_date") @db.Date
+  paidAt        DateTime?     @map("paid_at")
+  remarks       String?
+  createdBy     Int?          @map("created_by")
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+
+  borrow BorrowRecord? @relation(fields: [borrowId], references: [id], onDelete: SetNull)
+
+  @@map("fines")
+}
+
+model Notification {
+  id        Int              @id @default(autoincrement())
+  userId    Int              @map("user_id")
+  userType  UserType         @map("user_type")
+  title     String           @db.VarChar(255)
+  message   String
+  type      NotificationType
+  isRead    ReadStatus       @default(unread) @map("is_read")
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  @@map("notifications")
+}
+
+model Setting {
+  id          Int      @id @default(autoincrement())
+  key         String   @unique @db.VarChar(100)
+  value       String?
+  label       String?  @db.VarChar(255)
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("settings")
+}
